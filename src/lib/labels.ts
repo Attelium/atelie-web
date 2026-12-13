@@ -28,7 +28,7 @@ export const SERVICE_COLORS: Record<ServiceColor, { dot: string; soft: string; b
 };
 
 export const INCOME_CATEGORIES = ["Atendimentos", "Produtos", "Pacotes", "Outros"];
-export const EXPENSE_CATEGORIES = ["Aluguel", "Materiais", "Contas", "Salários", "Marketing", "Impostos", "Outros"];
+export const EXPENSE_CATEGORIES = ["Aluguel", "Materiais", "Contas", "Salários", "Equipamentos", "Manutenção", "Marketing", "Impostos", "Outros"];
 
 export function formatDuration(min: number) {
   const h = Math.floor(min / 60);

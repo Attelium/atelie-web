@@ -13,6 +13,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  SkipForward,
   Trash2,
   Upload,
   type LucideIcon,
@@ -53,6 +54,7 @@ const ENTITY: Record<string, { noun: string; article: "o" | "a"; label: string }
   license: { noun: "licença", article: "a", label: "Licença" },
   session: { noun: "acesso", article: "o", label: "Acessos" },
   migration: { noun: "importação", article: "a", label: "Importação" },
+  recurring: { noun: "conta recorrente", article: "a", label: "Contas recorrentes" },
 };
 
 const ACTIONS: { value: string; label: string }[] = [
@@ -65,6 +67,7 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: "password_reset", label: "Senhas redefinidas" },
   { value: "license_update", label: "Licença alterada" },
   { value: "license_extend", label: "Licença renovada" },
+  { value: "skip", label: "Contas puladas" },
 ];
 
 const ACTION_STYLE: Record<string, { icon: LucideIcon; tone: string; verb: string }> = {
@@ -79,9 +82,24 @@ const ACTION_STYLE: Record<string, { icon: LucideIcon; tone: string; verb: strin
   license_update: { icon: ShieldCheck, tone: "bg-brand-50 text-brand-700", verb: "alterou" },
   license_extend: { icon: ShieldCheck, tone: "bg-brand-50 text-brand-700", verb: "renovou" },
   v3_import: { icon: Upload, tone: "bg-sky-50 text-sky-600", verb: "importou dados" },
+  skip: { icon: SkipForward, tone: "bg-stone-100 text-stone-600", verb: "pulou" },
+};
+
+const AUTO_REASON: Record<string, string> = {
+  appointment_confirmed: "ao confirmar o agendamento",
+  appointment_completed: "ao concluir o atendimento",
+  appointment_unconfirmed: "o agendamento deixou de estar confirmado",
 };
 
 const FIELD: Record<string, string> = {
+  frequency: "Frequência",
+  amountKind: "Tipo de valor",
+  startDate: "Primeiro vencimento",
+  endDate: "Termina em",
+  installments: "Parcelas",
+  amounts: "Histórico de valores",
+  occurrenceDate: "Vencimento da ocorrência",
+  recurrenceId: "Recorrência",
   name: "Nome",
   email: "E-mail",
   phone: "Telefone",
@@ -124,6 +142,7 @@ const FIELD: Record<string, string> = {
 const HIDDEN = new Set(["id", "businessId", "createdAt", "updatedAt", "passwordHash"]);
 
 const LICENSE_STATUS: Record<string, string> = { trial: "Teste grátis", active: "Ativa", suspended: "Suspensa", cancelled: "Cancelada" };
+const TX_STATUS: Record<string, string> = { pending: "Em aberto", effective: "Pago/recebido", cancelled: "Cancelado" };
 const TX_TYPE: Record<string, string> = { income: "Entrada", expense: "Saída" };
 const FAIL_REASON: Record<string, string> = { wrong_password: "senha incorreta", inactive_user: "usuário desativado" };
 
@@ -144,10 +163,15 @@ function formatValue(key: string, v: unknown): string {
     if (key === "paymentMethod") return PAYMENT[v as PaymentMethod] ?? v;
     if (key === "role") return ROLE_LABEL[v as Role] ?? v;
     if (key === "type") return TX_TYPE[v] ?? v;
+    if (key === "status" && v in TX_STATUS) return TX_STATUS[v];
+    if (key === "frequency") return v === "monthly" ? "Mensal" : v === "yearly" ? "Anual" : v;
+    if (key === "amountKind") return v === "variable" ? "Varia a cada mês" : "Fixo";
     if (ISO_DT.test(v)) return `${formatDate(v)} ${formatTime(v)}`;
     if (ISO_D.test(v)) return formatDate(`${v}T12:00:00`);
     return v;
   }
+  if (key === "amounts" && Array.isArray(v))
+    return v.map((x: { effectiveFrom?: string; amountCents?: number }) => `${formatCurrency(x.amountCents ?? 0)} desde ${x.effectiveFrom ? formatDate(`${x.effectiveFrom}T12:00:00`) : "—"}`).join("; ");
   return JSON.stringify(v);
 }
 
@@ -183,7 +207,9 @@ function sentence(e: AuditEntry) {
     case "create":
     case "update":
     case "delete":
-      return `${style.verb} ${target}${meta.automatic ? " (automático, ao concluir o atendimento)" : ""}`;
+      return `${style.verb} ${target}${meta.automatic ? ` (automático, ${AUTO_REASON[String(meta.reason)] ?? "pela agenda"})` : ""}`;
+    case "skip":
+      return "pulou a ocorrência da conta";
     default:
       return `${e.action.replaceAll("_", " ")} ${ent ? target : ""}`.trim();
   }

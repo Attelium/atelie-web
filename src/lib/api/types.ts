@@ -107,6 +107,9 @@ export interface Transaction {
   paymentMethod: PaymentMethod;
   paid: boolean;
   appointmentId?: string | null;
+  /** Ocorrência de uma conta recorrente/parcelada que este lançamento realizou. */
+  recurrenceId?: string | null;
+  occurrenceDate?: string | null;
 }
 export type TransactionInput = Omit<Transaction, "id">;
 

@@ -33,7 +33,9 @@ Também dá para testar sem backend pelo botão **“Explorar a demonstração�
 | Clientes | `GET/POST /api/clients`, `PUT/DELETE /api/clients/{id}` |
 | Serviços | `GET/POST /api/services`, `PUT/DELETE /api/services/{id}` |
 | Agenda | `GET/POST /api/appointments`, `PUT/DELETE /api/appointments/{id}`, `PATCH /api/appointments/{id}/status` |
-| Financeiro e painel | `GET/POST /api/transactions`, `PUT/DELETE /api/transactions/{id}`, `GET /api/finance/summary` |
+| Financeiro e painel | `GET/POST /api/transactions`, `PUT/DELETE /api/transactions/{id}`, `GET /api/finance/summary` — clique em um lançamento para editar |
+| Contas a pagar / a receber | `GET /api/finance/bills`, `/api/recurring` (contas avulsas, recorrentes e parceladas; pagar, pular, desfazer, editar, encerrar) |
+| Notificações (sino + `/notificacoes`) | `GET /api/notifications` a cada 30 s e ao voltar para a aba, `POST /api/notifications/read`, `GET/PUT /api/notifications/settings` |
 | Equipe | `GET/POST /api/users`, `PUT/DELETE /api/users/{id}` |
 | Relatórios (owner/admin) | `GET /api/reports?from&to` — financeiro, atendimentos, serviços, equipe e clientes, com comparação ao período anterior |
 | Logs de alterações (owner) | `GET /api/audit-logs` (filtros `from`, `to`, `userId`, `entityType`, `action`, `q`) e `GET /api/audit-logs/report` |
@@ -43,7 +45,8 @@ Também dá para testar sem backend pelo botão **“Explorar a demonstração�
 
 Fora do modo demonstração tudo vai para a API. No modo demonstração, os mesmos arquivos de
 `src/lib/api/` usam o "banco" local de `src/lib/api/mock/` (a escolha é feita por `pick()` em `mode.ts`).
-O contrato completo está em `GET /api/openapi.json` no backend.
+O contrato completo está em `GET /api/openapi.json` no backend. Contas recorrentes e parceladas
+precisam da API (no modo demonstração só aparecem as contas avulsas).
 
 ## Permissões
 
@@ -55,10 +58,14 @@ pessoa não pode usar — quem garante é o backend.
 ```
 src/
   app/(auth)/        entrar, cadastrar
-  app/(app)/         painel, agenda, clientes, servicos, financeiro, equipe, relatorios, logs
+  app/(app)/         painel, agenda, clientes, servicos, financeiro, contas-a-pagar, contas-a-receber,
+                     notificacoes, equipe, relatorios, logs
   app/admin/         painel da plataforma: entrar, visão geral, empresas e licenças, administradores
   components/ui/     botões, campos, modal, confirmação, toasts, skeletons, loader animado
   components/layout/ menu lateral, barra inferior (celular), avisos
+  components/bills/  tela de contas, assistente de nova conta, pagar e editar recorrência
+  components/notifications/ provedor (busca, pop-ups, navegador, som), sino e catálogo de tipos
+  components/finance/ formulário de lançamento (criar/editar)
   lib/api/           um arquivo por recurso; http.ts trata token e erros
   lib/api/mock/      "banco" local do modo demonstração, separado por empresa
 ```

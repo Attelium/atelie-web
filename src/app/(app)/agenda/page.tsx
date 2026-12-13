@@ -64,7 +64,10 @@ function Agenda() {
     appts.setData((d) => d?.map((x) => (x.id === a.id ? { ...x, status } : x)));
     try {
       await appointmentsApi.setStatus(a.id, status);
-      if (status === "completed") toast({ kind: "success", title: "Atendimento concluído", description: `${formatCurrency(a.priceCents)} lançado no financeiro.` });
+      const value = formatCurrency(a.priceCents);
+      if (status === "completed") toast({ kind: "success", title: "Atendimento concluído", description: `${value} recebido e lançado no financeiro.` });
+      else if (status === "confirmed") toast({ kind: "success", title: "Agendamento confirmado", description: `${value} entrou em contas a receber.` });
+      else if (a.status === "confirmed" && (status === "cancelled" || status === "no_show")) toast({ kind: "info", title: status === "cancelled" ? "Agendamento cancelado" : "Marcado como “não veio”", description: `Os ${value} a receber foram cancelados.` });
     } catch (e) {
       appts.setData((d) => d?.map((x) => (x.id === a.id ? a : x)));
       toast({ kind: "error", title: "Não foi possível atualizar", description: errorMessage(e) });

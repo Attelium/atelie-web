@@ -56,20 +56,16 @@ const mock: typeof real = {
     return update((d) => {
       const a = d.appointments.find((x) => x.id === id)!;
       a.status = status;
-      // Ao concluir, lança a receita automaticamente (regra sugerida para o backend).
-      if (status === "completed" && !d.transactions.some((t) => t.appointmentId === id)) {
+      // Mesma regra da API: confirmado → a receber, concluído → recebido, demais → sai do a receber.
+      const current = d.transactions.find((t) => t.appointmentId === id && t.type === "income");
+      if (current?.paid) return a;
+      if (status === "confirmed" || status === "completed") {
         const svc = d.services.find((s) => s.id === a.serviceId);
-        d.transactions.push({
-          id: uid(),
-          type: "income",
-          description: svc?.name ?? "Atendimento",
-          category: "Atendimentos",
-          amountCents: a.priceCents,
-          date: a.startsAt,
-          paymentMethod: "pix",
-          paid: true,
-          appointmentId: id,
-        });
+        const values = { description: svc?.name ?? "Atendimento", amountCents: a.priceCents, date: a.startsAt, paid: status === "completed" };
+        if (current) Object.assign(current, values);
+        else d.transactions.push({ id: uid(), type: "income", category: "Atendimentos", paymentMethod: "pix", appointmentId: id, ...values });
+      } else if (current) {
+        d.transactions = d.transactions.filter((t) => t !== current);
       }
       return a;
     });

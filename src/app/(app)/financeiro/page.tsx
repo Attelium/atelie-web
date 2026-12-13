@@ -1,25 +1,25 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownCircle, ArrowUpCircle, CircleDollarSign, Clock3, Plus, Receipt, Trash2, Wallet } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Clock3, Link2, Plus, Receipt, Repeat, Wallet } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { RequirePermission } from "@/components/auth/require-permission";
 import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/field";
 import { Badge, Card, CountUp, EmptyState, ErrorState, PageHeader, Segmented, listItem } from "@/components/ui/misc";
-import { Modal } from "@/components/ui/modal";
-import { MoneyInput } from "@/components/ui/money-input";
+import { RowMenu } from "@/components/ui/row-menu";
+import { TransactionForm, type TransactionFormTarget } from "@/components/finance/transaction-form";
 import { Skeleton, SkeletonCards, SkeletonRows } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
 import { financeApi, type Period } from "@/lib/api/finance";
 import { errorMessage } from "@/lib/api/http";
-import type { PaymentMethod, Transaction, TransactionType } from "@/lib/api/types";
-import { useOnChange, useResource } from "@/lib/hooks";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT, parseMoney } from "@/lib/labels";
-import { cn, formatCurrency, formatDate, toDateInput } from "@/lib/utils";
+import type { Transaction, TransactionType } from "@/lib/api/types";
+import { useResource } from "@/lib/hooks";
+import { PAYMENT } from "@/lib/labels";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 
 type PeriodKey = "month" | "last" | "quarter" | "year";
 
@@ -49,7 +49,7 @@ function Finance() {
   const confirm = useConfirm();
   const [periodKey, setPeriodKey] = useState<PeriodKey>("month");
   const [filter, setFilter] = useState<"all" | TransactionType>("all");
-  const [newType, setNewType] = useState<TransactionType | null>(null);
+  const [form, setForm] = useState<TransactionFormTarget>(null);
   const period = useMemo(() => periodOf(periodKey), [periodKey]);
 
   const summary = useResource(() => financeApi.summary(period), [period]);
@@ -101,8 +101,8 @@ function Finance() {
         actions={
           manage && (
             <>
-              <Button variant="outline" onClick={() => setNewType("expense")}><ArrowDownCircle className="h-4 w-4 text-expense" /> Nova saída</Button>
-              <Button onClick={() => setNewType("income")}><Plus className="h-4 w-4" /> Nova entrada</Button>
+              <Button variant="outline" onClick={() => setForm({ mode: "create", type: "expense" })}><ArrowDownCircle className="h-4 w-4 text-expense" /> Nova saída</Button>
+              <Button onClick={() => setForm({ mode: "create", type: "income" })}><Plus className="h-4 w-4" /> Nova entrada</Button>
             </>
           )
         }
@@ -157,7 +157,10 @@ function Finance() {
 
       <Card className="mt-5">
         <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="font-semibold text-stone-900">Lançamentos</h3>
+          <div>
+            <h3 className="font-semibold text-stone-900">Lançamentos</h3>
+            {manage && <p className="text-sm text-stone-500">Clique num lançamento para editar. Contas futuras e parceladas ficam em <Link href="/contas-a-pagar" className="font-medium text-brand-700 hover:underline">Contas a pagar</Link> e <Link href="/contas-a-receber" className="font-medium text-brand-700 hover:underline">a receber</Link>.</p>}
+          </div>
           <Segmented id="txfilter" value={filter} onChange={setFilter} options={[{ value: "all", label: "Todos" }, { value: "income", label: "Entradas" }, { value: "expense", label: "Saídas" }]} />
         </div>
         {txs.loading ? (
@@ -174,17 +177,21 @@ function Finance() {
                   <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", t.type === "income" ? "bg-sky-50 text-income" : "bg-orange-50 text-expense")}>
                     {t.type === "income" ? <ArrowUpCircle className="h-5 w-5" /> : <ArrowDownCircle className="h-5 w-5" />}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-stone-900">{t.description}</p>
+                  <button type="button" disabled={!manage} onClick={() => setForm({ mode: "edit", transaction: t })} className="min-w-0 flex-1 text-left disabled:cursor-default" title={manage ? "Clique para editar" : undefined}>
+                    <p className="flex items-center gap-1.5 truncate font-medium text-stone-900">
+                      {t.description}
+                      {t.appointmentId && <Link2 className="h-3.5 w-3.5 shrink-0 text-sky-500" aria-label="Da agenda" />}
+                      {t.recurrenceId && <Repeat className="h-3.5 w-3.5 shrink-0 text-violet-500" aria-label="Conta recorrente" />}
+                    </p>
                     <p className="text-sm text-stone-500">{formatDate(t.date, { day: "2-digit", month: "short" })} · {t.category} · {PAYMENT[t.paymentMethod]}</p>
-                  </div>
+                  </button>
                   <div className="text-right">
                     <p className={cn("font-semibold tabular-nums", t.type === "income" ? "text-stone-900" : "text-stone-700")}>{t.type === "expense" ? "− " : "+ "}{formatCurrency(t.amountCents)}</p>
                     <button disabled={!manage} onClick={() => togglePaid(t)} title={manage ? "Clique para alternar" : undefined}>
                       {t.paid ? <Badge tone="green">{t.type === "income" ? "Recebido" : "Pago"}</Badge> : <Badge tone="amber">{t.type === "income" ? "A receber" : "A pagar"}</Badge>}
                     </button>
                   </div>
-                  {manage && <Button size="icon" variant="ghost" onClick={() => remove(t)} aria-label="Excluir lançamento"><Trash2 className="h-4 w-4" /></Button>}
+                  {manage && <RowMenu onEdit={() => setForm({ mode: "edit", transaction: t })} onDelete={() => remove(t)} />}
                 </motion.li>
               ))}
             </AnimatePresence>
@@ -192,7 +199,7 @@ function Finance() {
         )}
       </Card>
 
-      <TransactionForm type={newType} onClose={() => setNewType(null)} onSaved={refresh} />
+      <TransactionForm target={form} onClose={() => setForm(null)} onSaved={refresh} />
     </>
   );
 }
@@ -213,69 +220,5 @@ function CategoryBars({ items, income }: { items: { category: string; amountCent
         </li>
       ))}
     </ul>
-  );
-}
-
-function TransactionForm({ type, onClose, onSaved }: { type: TransactionType | null; onClose: () => void; onSaved: () => void }) {
-  const toast = useToast();
-  const [t, setT] = useState<TransactionType>("income");
-  const [f, setF] = useState({ description: "", amount: "", category: "", date: "", paymentMethod: "pix" as PaymentMethod, paid: true });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-
-  useOnChange(type, (type) => {
-    if (!type) return;
-    setT(type);
-    setErrors({});
-    setF({ description: "", amount: "", category: type === "income" ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0], date: toDateInput(new Date()), paymentMethod: "pix", paid: true });
-  });
-
-  const cats = t === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const amountCents = parseMoney(f.amount);
-    const errs: Record<string, string> = {};
-    if (f.description.trim().length < 2) errs.description = "Descreva o lançamento.";
-    if (!Number.isFinite(amountCents) || amountCents <= 0) errs.amount = "Digite um valor maior que zero.";
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setSaving(true);
-    try {
-      const [y, m, d] = f.date.split("-").map(Number);
-      await financeApi.create({ type: t, description: f.description.trim(), amountCents, category: f.category, date: new Date(y, m - 1, d, 12).toISOString(), paymentMethod: f.paymentMethod, paid: f.paid });
-      toast({ kind: "success", title: t === "income" ? "Entrada registrada" : "Saída registrada", description: formatCurrency(amountCents) });
-      onSaved();
-      onClose();
-    } catch (err) {
-      toast({ kind: "error", title: "Não foi possível salvar", description: errorMessage(err) });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal open={!!type} onClose={onClose} title={t === "income" ? "Nova entrada" : "Nova saída"} description={t === "income" ? "Dinheiro que entrou (ou vai entrar)." : "Uma despesa ou conta do negócio."} icon={<CircleDollarSign className="h-5 w-5" />} footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" form="tx-form" loading={saving}>Salvar</Button></>}>
-      <form id="tx-form" onSubmit={submit} className="space-y-4">
-        <Segmented id="txtype" className="w-full [&>button]:flex-1 [&>button]:justify-center" value={t} onChange={(v) => { setT(v); setF((p) => ({ ...p, category: (v === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES)[0] })); }} options={[{ value: "income", label: "Entrada", icon: <ArrowUpCircle /> }, { value: "expense", label: "Saída", icon: <ArrowDownCircle /> }]} />
-        <Input label="Descrição" placeholder={t === "income" ? "Ex.: Venda de shampoo" : "Ex.: Conta de luz"} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} error={errors.description} autoFocus />
-        <div className="grid grid-cols-2 gap-3">
-          <MoneyInput label="Valor" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} error={errors.amount} />
-          <Input label="Data" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Select label="Categoria" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-            {cats.map((c) => <option key={c}>{c}</option>)}
-          </Select>
-          <Select label="Forma de pagamento" value={f.paymentMethod} onChange={(e) => setF({ ...f, paymentMethod: e.target.value as PaymentMethod })}>
-            {Object.entries(PAYMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Select>
-        </div>
-        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-stone-200 p-3">
-          <input type="checkbox" checked={f.paid} onChange={(e) => setF({ ...f, paid: e.target.checked })} className="h-4 w-4 accent-brand-700" />
-          <span className="text-sm text-stone-700">{t === "income" ? "Já recebi esse valor" : "Já paguei essa conta"}</span>
-        </label>
-      </form>
-    </Modal>
   );
 }
