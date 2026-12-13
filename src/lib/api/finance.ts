@@ -2,7 +2,7 @@ import { http } from "./http";
 import { pick } from "./mode";
 import { latency, read, update } from "./mock/db";
 import type { FinanceSummary, Transaction, TransactionInput } from "./types";
-import { uid } from "../utils";
+import { toDateInput, uid } from "../utils";
 
 export interface Period {
   from: string;
@@ -76,7 +76,10 @@ const mock: typeof real = {
     await latency();
     return update((d) => {
       const idx = d.transactions.findIndex((t) => t.id === id);
-      d.transactions[idx] = { ...i, id };
+      const current = d.transactions[idx];
+      // Igual à API: ao pagar, guarda o vencimento original; em aberto, a data é o vencimento.
+      const dueDate = !i.paid || current.recurrenceId ? null : (current.dueDate ?? (current.paid ? null : toDateInput(new Date(current.date))));
+      d.transactions[idx] = { ...i, id, dueDate };
       return d.transactions[idx];
     });
   },

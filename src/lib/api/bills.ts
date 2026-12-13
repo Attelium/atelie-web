@@ -28,8 +28,12 @@ export interface Bill {
   category: string;
   paymentMethod: PaymentMethod;
   amountCents: number;
-  /** AAAA-MM-DD */
+  /** Vencimento (AAAA-MM-DD). */
   dueDate: string;
+  /** Dia em que foi pago/recebido (AAAA-MM-DD), quando pago. */
+  paidDate: string | null;
+  /** Dias entre o vencimento e o pagamento (0 = em dia). */
+  daysLate: number;
   /** Meio-dia local em ISO (mesmo formato dos lançamentos). */
   date: string;
   status: BillStatus;
@@ -105,7 +109,8 @@ const mock: typeof real = {
     const data = read()
       .transactions.filter((t) => t.type === type && ((t.date >= p.from && t.date < p.to) || (!t.paid && t.date < p.from)))
       .map((t): Bill => {
-        const dueDate = toDateInput(new Date(t.date));
+        const paidDate = toDateInput(new Date(t.date));
+        const dueDate = t.paid ? (t.dueDate ?? paidDate) : paidDate;
         return {
           key: t.id,
           source: "transaction",
@@ -120,6 +125,8 @@ const mock: typeof real = {
           paymentMethod: t.paymentMethod,
           amountCents: t.amountCents,
           dueDate,
+          paidDate: t.paid ? paidDate : null,
+          daysLate: t.paid ? Math.max(0, Math.round((Date.parse(paidDate) - Date.parse(dueDate)) / 86_400_000)) : 0,
           date: t.date,
           status: t.paid ? "paid" : dueDate < today ? "overdue" : "pending",
           estimated: false,

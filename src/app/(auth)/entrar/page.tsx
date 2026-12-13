@@ -2,7 +2,6 @@
 
 import { motion } from "motion/react";
 import { ArrowRight, FlaskConical, Lock, Mail } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -67,12 +66,7 @@ export default function LoginPage() {
         Explorar a demonstração
       </Button>
 
-      <p className="mt-8 text-center text-sm text-stone-500">
-        Ainda não tem conta?{" "}
-        <Link href="/cadastrar" className="font-semibold text-brand-700 hover:underline">
-          Cadastre seu negócio
-        </Link>
-      </p>
+      <p className="mt-8 text-center text-sm text-stone-500">Ainda não tem acesso? Fale com o suporte do Ateliê.</p>
     </motion.div>
   );
 }

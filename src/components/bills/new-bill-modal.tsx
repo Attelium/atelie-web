@@ -21,7 +21,8 @@ import { cn, formatCurrency, formatDate, toDateInput } from "@/lib/utils";
 
 type Kind = "single" | "recurring" | "installments";
 
-const TEMPLATES: Record<TransactionType, { label: string; description: string; category: string; amountKind: AmountKind }[]> = {
+/** Modelos rápidos de recorrência; sem "frequency" = todo mês. */
+const TEMPLATES: Record<TransactionType, { label: string; description: string; category: string; amountKind: AmountKind; frequency?: Frequency }[]> = {
   expense: [
     { label: "Salário", description: "Salário de ", category: "Salários", amountKind: "fixed" },
     { label: "Aluguel", description: "Aluguel", category: "Aluguel", amountKind: "fixed" },
@@ -29,6 +30,8 @@ const TEMPLATES: Record<TransactionType, { label: string; description: string; c
     { label: "Água", description: "Conta de água", category: "Contas", amountKind: "variable" },
     { label: "Internet", description: "Internet", category: "Contas", amountKind: "fixed" },
     { label: "Contador", description: "Contador", category: "Impostos", amountKind: "fixed" },
+    // IPTU: cota única anual; o valor muda a cada ano (reajuste da prefeitura).
+    { label: "IPTU", description: "IPTU", category: "Impostos", amountKind: "variable", frequency: "yearly" },
     { label: "Sistema / assinatura", description: "Assinatura ", category: "Outros", amountKind: "fixed" },
   ],
   income: [
@@ -150,7 +153,7 @@ export function NewBillModal({ type, open, onClose, onSaved }: { type: Transacti
                 <p className="mb-2 text-sm font-medium text-stone-700">Modelos rápidos</p>
                 <div className="flex flex-wrap gap-1.5">
                   {TEMPLATES[type].map((t) => (
-                    <button key={t.label} type="button" onClick={() => set({ description: t.description, category: t.category, amountKind: t.amountKind })} className={cn("rounded-full border px-3 py-1 text-sm transition", f.description === t.description ? "border-brand-300 bg-brand-50 text-brand-800" : "border-stone-200 text-stone-600 hover:bg-stone-50")}>
+                    <button key={t.label} type="button" onClick={() => set({ description: t.description, category: t.category, amountKind: t.amountKind, frequency: t.frequency ?? "monthly" })} className={cn("rounded-full border px-3 py-1 text-sm transition", f.description === t.description ? "border-brand-300 bg-brand-50 text-brand-800" : "border-stone-200 text-stone-600 hover:bg-stone-50")}>
                       {t.label}
                     </button>
                   ))}

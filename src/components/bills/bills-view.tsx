@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
+  Archive,
   CalendarClock,
   CalendarDays,
   Check,
@@ -28,7 +29,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "../auth/auth-provider";
-import { TransactionForm, type TransactionFormTarget } from "../finance/transaction-form";
+import { noonIso, TransactionForm, type TransactionFormTarget } from "../finance/transaction-form";
 import { Button } from "../ui/button";
 import { useConfirm } from "../ui/confirm";
 import { Input } from "../ui/field";
@@ -46,7 +47,7 @@ import { PAYMENT } from "@/lib/labels";
 import { FREQUENCY_LABEL, ruleProgress } from "@/lib/recurrence";
 import { cn, formatCurrency, formatDate, normalize, toDateInput } from "@/lib/utils";
 
-type Filter = "open" | "overdue" | "paid" | "all";
+type Filter = "open" | "overdue" | "paid" | "late" | "all";
 type Tab = "bills" | "rules";
 
 const COPY = {
@@ -58,6 +59,7 @@ const COPY = {
     pay: "Pagar",
     paid: "Paga",
     paidPlural: "Pagas",
+    paidLate: "Pagas com atraso",
     overdue: "Vencidas",
     open: "A pagar",
     empty: "Nenhuma conta neste mês",
@@ -72,6 +74,7 @@ const COPY = {
     pay: "Receber",
     paid: "Recebido",
     paidPlural: "Recebidos",
+    paidLate: "Recebidos com atraso",
     overdue: "Atrasados",
     open: "A receber",
     empty: "Nada a receber neste mês",
@@ -87,8 +90,13 @@ const monthName = (y: number, m: number) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 function dueText(b: Bill, today: string, type: TransactionType) {
-  if (b.status === "paid") return type === "income" ? "Recebido" : "Paga";
+  if (b.status === "paid") {
+    const word = type === "income" ? "Recebido" : "Paga";
+    return b.daysLate > 0 ? `${word} com ${plural(b.daysLate, "dia", "dias")} de atraso` : `${word} em dia`;
+  }
   if (b.status === "skipped") return "Pulada";
   const d = daysBetween(today, b.dueDate);
   if (d === 0) return "Vence hoje";
@@ -138,18 +146,35 @@ export function BillsView({ type }: { type: TransactionType }) {
   const overdue = all.filter((b) => b.status === "overdue");
   const open = all.filter((b) => b.status === "pending");
   const paid = all.filter((b) => b.status === "paid");
+  const paidLate = paid.filter((b) => b.daysLate > 0);
   const weekLimit = toDateInput(new Date(Date.parse(`${today}T12:00:00`) + 7 * DAY_MS));
   const dueWeek = open.filter((b) => b.dueDate <= weekLimit);
 
   const visible = all
-    .filter((b) => (filter === "open" ? b.status === "pending" || b.status === "overdue" : filter === "overdue" ? b.status === "overdue" : filter === "paid" ? b.status === "paid" : true))
+    .filter((b) => {
+      if (filter === "open") return b.status === "pending" || b.status === "overdue";
+      if (filter === "overdue") return b.status === "overdue";
+      if (filter === "paid") return b.status === "paid";
+      if (filter === "late") return b.status === "paid" && b.daysLate > 0;
+      return true;
+    })
     .filter((b) => !search || normalize(`${b.description} ${b.category} ${b.clientName ?? ""}`).includes(normalize(search)));
   const overdueVisible = visible.filter((b) => b.status === "overdue");
   const byDay = new Map<string, Bill[]>();
-  for (const b of visible.filter((x) => x.status !== "overdue")) byDay.set(b.dueDate, [...(byDay.get(b.dueDate) ?? []), b]);
-  const groups = [...byDay.entries()];
+  // Pagas entram no dia do pagamento; o resto, no vencimento.
+  const dayOf = (b: Bill) => b.paidDate ?? b.dueDate;
+  for (const b of visible.filter((x) => x.status !== "overdue")) byDay.set(dayOf(b), [...(byDay.get(dayOf(b)) ?? []), b]);
+  const groups = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
 
   const myRules = (rules.data ?? []).filter((r) => r.type === type);
+  // Encerradas continuam visíveis no mês em que terminaram; do mês seguinte em diante, saem da tela.
+  const monthStart = toDateInput(new Date(cursor.y, cursor.m, 1));
+  const endedBefore = (r: RecurringRule) => {
+    const p = ruleProgress(r, today);
+    return p.finished && (r.endDate ?? p.lastDate ?? "") < monthStart;
+  };
+  const shownRules = myRules.filter((r) => !endedBefore(r));
+  const hiddenRules = myRules.filter(endedBefore);
   const ruleById = new Map(myRules.map((r) => [r.id, r]));
 
   /* ---------- ações ---------- */
@@ -180,7 +205,8 @@ export function BillsView({ type }: { type: TransactionType }) {
     if (!ok) return;
     try {
       if (b.recurrenceId) await financeApi.remove(b.transactionId);
-      else await financeApi.update(b.transactionId, { ...toTransactionInput(b), paid: false });
+      // Reabre no vencimento original.
+      else await financeApi.update(b.transactionId, { ...toTransactionInput(b), date: b.date, paid: false });
       toast({ kind: "success", title: "Desfeito" });
       refresh();
     } catch (e) {
@@ -228,7 +254,7 @@ export function BillsView({ type }: { type: TransactionType }) {
     { label: copy.overdue, value: sum(overdue), hint: overdue.length ? `${overdue.length} em atraso` : "Nada em atraso", icon: AlertTriangle, tone: overdue.length ? "bg-red-50 text-red-600" : "bg-stone-100 text-stone-500", onClick: () => setFilter("overdue") },
     { label: `${copy.open} no mês`, value: sum(open), hint: `${open.length} ${open.length === 1 ? "lançamento" : "lançamentos"}`, icon: CalendarClock, tone: "bg-amber-50 text-amber-600", onClick: () => setFilter("open") },
     { label: "Próximos 7 dias", value: sum(dueWeek), hint: dueWeek.length ? `${dueWeek.length} ${dueWeek.length === 1 ? "vence" : "vencem"}` : "Nada vence", icon: CalendarDays, tone: "bg-violet-50 text-violet-600", onClick: () => setFilter("open") },
-    { label: `${copy.paidPlural} no mês`, value: sum(paid), hint: `${paid.length} ${paid.length === 1 ? "lançamento" : "lançamentos"}`, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-600", onClick: () => setFilter("paid") },
+    { label: `${copy.paidPlural} no mês`, value: sum(paid), hint: `${plural(paid.length, "lançamento", "lançamentos")}${paidLate.length ? ` · ${paidLate.length} com atraso` : ""}`, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-600", onClick: () => setFilter(paidLate.length ? "late" : "paid") },
   ];
 
   return (
@@ -247,7 +273,7 @@ export function BillsView({ type }: { type: TransactionType }) {
           <Button size="icon" variant="ghost" onClick={() => shift(1)} aria-label="Próximo mês"><ChevronRight className="h-4 w-4" /></Button>
           {!isCurrent && <Button size="sm" variant="ghost" onClick={() => setCursor({ y: now.getFullYear(), m: now.getMonth() })}>Hoje</Button>}
         </div>
-        <Segmented id={`bills-tab-${type}`} value={tab} onChange={setTab} options={[{ value: "bills", label: "Vencimentos", icon: <CalendarDays /> }, { value: "rules", label: `Recorrentes e parceladas${myRules.length ? ` (${myRules.length})` : ""}`, icon: <Repeat /> }]} />
+        <Segmented id={`bills-tab-${type}`} value={tab} onChange={setTab} options={[{ value: "bills", label: "Vencimentos", icon: <CalendarDays /> }, { value: "rules", label: `Recorrentes e parceladas${shownRules.length ? ` (${shownRules.length})` : ""}`, icon: <Repeat /> }]} />
       </div>
 
       {tab === "bills" ? (
@@ -280,6 +306,7 @@ export function BillsView({ type }: { type: TransactionType }) {
                     { value: "open", label: `Em aberto (${overdue.length + open.length})` },
                     { value: "overdue", label: `${copy.overdue} (${overdue.length})` },
                     { value: "paid", label: `${copy.paidPlural} (${paid.length})` },
+                    { value: "late", label: `${copy.paidLate} (${paidLate.length})` },
                     { value: "all", label: "Todas" },
                   ]}
                 />
@@ -295,7 +322,7 @@ export function BillsView({ type }: { type: TransactionType }) {
               <EmptyState
                 icon={<copy.icon />}
                 title={all.length ? "Nada com esse filtro" : copy.empty}
-                description={all.length ? (filter === "open" ? "Tudo em dia por aqui. 🎉" : "Tente outro filtro.") : copy.emptyHint}
+                description={all.length ? (filter === "open" ? "Tudo em dia por aqui. 🎉" : filter === "late" ? "Nada foi pago com atraso neste mês. 👏" : "Tente outro filtro.") : copy.emptyHint}
                 action={!all.length && manage ? <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {copy.new}</Button> : undefined}
               />
             ) : (
@@ -315,7 +342,7 @@ export function BillsView({ type }: { type: TransactionType }) {
           </Card>
         </>
       ) : (
-        <RulesList rules={myRules} loading={rules.loading} error={rules.error} onRetry={() => rules.reload()} today={today} type={type} manage={manage} onEdit={setEditingRule} onEnd={endRule} onCreate={() => setCreating(true)} />
+        <RulesList rules={shownRules} hidden={hiddenRules} loading={rules.loading} error={rules.error} onRetry={() => rules.reload()} today={today} type={type} manage={manage} onEdit={setEditingRule} onEnd={endRule} onCreate={() => setCreating(true)} />
       )}
 
       <NewBillModal type={type} open={creating} onClose={() => setCreating(false)} onSaved={refresh} />
@@ -331,13 +358,16 @@ const toTransactionInput = (b: Bill): Omit<Transaction, "id"> => ({
   description: b.description,
   category: b.category,
   amountCents: b.amountCents,
-  date: b.date,
+  // Paga: a data do lançamento é a do pagamento (o vencimento fica guardado na API).
+  date: b.paidDate ? noonIso(b.paidDate) : b.date,
   paymentMethod: b.paymentMethod,
   paid: b.status === "paid",
   appointmentId: b.appointmentId,
   recurrenceId: b.recurrenceId,
   occurrenceDate: b.occurrenceDate,
 });
+
+const shortDay = (ymd: string) => formatDate(`${ymd}T12:00:00`, { day: "2-digit", month: "short" });
 
 function Group({ title, subtitle, danger, children }: { title: string; subtitle?: string; danger?: boolean; children: React.ReactNode }) {
   return (
@@ -368,7 +398,7 @@ function Row({ b, i, today, type, manage, onPay, onEdit, onSkip, onUndo, onRemov
   const copy = COPY[type];
   const isOpen = b.status === "pending" || b.status === "overdue";
   const Icon = b.appointmentId ? CalendarDays : b.installments ? CreditCard : b.recurrenceId ? Repeat : type === "expense" ? Receipt : CircleDollarSign;
-  const statusTone = b.status === "paid" ? "green" : b.status === "overdue" ? "red" : b.status === "skipped" ? "neutral" : daysBetween(today, b.dueDate) <= 3 ? "amber" : "blue";
+  const statusTone = b.status === "paid" ? (b.daysLate > 0 ? "amber" : "green") : b.status === "overdue" ? "red" : b.status === "skipped" ? "neutral" : daysBetween(today, b.dueDate) <= 3 ? "amber" : "blue";
 
   const actions: { label: string; icon: LucideIcon; run: () => void; danger?: boolean }[] = [];
   if (manage) {
@@ -390,7 +420,14 @@ function Row({ b, i, today, type, manage, onPay, onEdit, onSkip, onUndo, onRemov
           {b.appointmentId && <Badge tone="blue"><Link2 className="h-3 w-3" /> Agenda</Badge>}
         </p>
         <p className="truncate text-sm text-stone-500">
-          {[b.clientName, b.category, PAYMENT[b.paymentMethod], formatDate(b.date, { day: "2-digit", month: "short" })].filter(Boolean).join(" · ")}
+          {[
+            b.clientName,
+            b.category,
+            PAYMENT[b.paymentMethod],
+            b.paidDate && b.daysLate > 0
+              ? `venceu ${shortDay(b.dueDate)}, ${type === "income" ? "recebido" : "paga"} ${shortDay(b.paidDate)}`
+              : shortDay(b.paidDate ?? b.dueDate),
+          ].filter(Boolean).join(" · ")}
         </p>
       </div>
       <div className="hidden text-right sm:block">
@@ -433,8 +470,10 @@ function ActionsMenu({ actions }: { actions: { label: string; icon: LucideIcon; 
   );
 }
 
-function RulesList({ rules, loading, error, onRetry, today, type, manage, onEdit, onEnd, onCreate }: {
+function RulesList({ rules, hidden, loading, error, onRetry, today, type, manage, onEdit, onEnd, onCreate }: {
   rules: RecurringRule[];
+  /** Encerradas antes do mês exibido: ficam fora da tela até a pessoa pedir. */
+  hidden: RecurringRule[];
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -445,9 +484,10 @@ function RulesList({ rules, loading, error, onRetry, today, type, manage, onEdit
   onEnd: (r: RecurringRule) => void;
   onCreate: () => void;
 }) {
+  const [showHidden, setShowHidden] = useState(false);
   if (loading) return <Card><SkeletonRows rows={4} /></Card>;
   if (error) return <Card><ErrorState message={error} onRetry={onRetry} /></Card>;
-  if (!rules.length)
+  if (!rules.length && !hidden.length)
     return (
       <Card>
         <EmptyState
@@ -468,10 +508,16 @@ function RulesList({ rules, loading, error, onRetry, today, type, manage, onEdit
     <div className="space-y-5">
       <Card className="flex flex-wrap items-center gap-x-8 gap-y-2 p-4 text-sm text-stone-600 sm:p-5">
         <span><strong className="font-display text-xl text-stone-900">{formatCurrency(monthly)}</strong> {type === "expense" ? "em contas fixas" : "em receitas fixas"} por mês</span>
-        <span>{active.length} {active.length === 1 ? "ativa" : "ativas"}{ended.length ? ` · ${ended.length} encerrada${ended.length === 1 ? "" : "s"}` : ""}</span>
+        <span>{active.length} {active.length === 1 ? "ativa" : "ativas"}{ended.length ? ` · ${ended.length} encerrada${ended.length === 1 ? "" : "s"} este mês` : ""}</span>
+        {hidden.length > 0 && (
+          <button type="button" onClick={() => setShowHidden((v) => !v)} className="ml-auto flex items-center gap-1.5 font-medium text-brand-700 hover:underline">
+            <Archive className="h-4 w-4" />
+            {showHidden ? "Ocultar encerradas" : `Ver ${hidden.length} encerrada${hidden.length === 1 ? "" : "s"} em meses anteriores`}
+          </button>
+        )}
       </Card>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {[...active, ...ended].map(({ r, p }, i) => (
+        {[...active, ...ended, ...(showHidden ? hidden.map((r) => ({ r, p: ruleProgress(r, today) })) : [])].map(({ r, p }, i) => (
           <motion.div key={r.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 10) * 0.04 }}>
             <Card className={cn("flex h-full flex-col p-5", p.finished && "opacity-60")}>
               <div className="flex items-start gap-3">

@@ -110,6 +110,8 @@ export interface Transaction {
   /** Ocorrência de uma conta recorrente/parcelada que este lançamento realizou. */
   recurrenceId?: string | null;
   occurrenceDate?: string | null;
+  /** Vencimento original (AAAA-MM-DD) de um avulso que foi pago; null = a própria data. */
+  dueDate?: string | null;
 }
 export type TransactionInput = Omit<Transaction, "id">;
 

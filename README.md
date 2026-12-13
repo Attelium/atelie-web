@@ -11,13 +11,13 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · lucide-react · motio
 
 ```bash
 npm install
-cp .env.example .env.local   # ajuste NEXT_PUBLIC_API_URL para o endereço da API
+cp .env.example .env.local   # ajuste API_URL para o endereço da API
 npm run dev                  # http://localhost:3000
 ```
 
 | Variável | O que faz |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | Endereço da API do Ateliê (ex.: `http://localhost:3333`). |
+| `API_URL` | Endereço da API do Ateliê (ex.: `http://localhost:3333`). Repassado ao navegador pelo `next.config.ts` no build. |
 | `NEXT_PUBLIC_DEMO_MODE` | `true` = tudo com dados de exemplo, sem backend. |
 
 Também dá para testar sem backend pelo botão **“Explorar a demonstração”** na tela de entrada.
@@ -28,7 +28,7 @@ Também dá para testar sem backend pelo botão **“Explorar a demonstração�
 
 | Tela | Rotas |
 |---|---|
-| Entrar / Cadastrar negócio | `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/me` (JWT salvo no navegador; 401 desloga) |
+| Entrar | `POST /api/auth/login`, `GET /api/auth/me` (JWT salvo no navegador; 401 desloga). A tela de cadastro foi retirada por enquanto: empresas novas são criadas pelo painel admin |
 | Nome da empresa | `GET/PUT /api/business` |
 | Clientes | `GET/POST /api/clients`, `PUT/DELETE /api/clients/{id}` |
 | Serviços | `GET/POST /api/services`, `PUT/DELETE /api/services/{id}` |
@@ -57,7 +57,7 @@ pessoa não pode usar — quem garante é o backend.
 
 ```
 src/
-  app/(auth)/        entrar, cadastrar
+  app/(auth)/        entrar
   app/(app)/         painel, agenda, clientes, servicos, financeiro, contas-a-pagar, contas-a-receber,
                      notificacoes, equipe, relatorios, logs
   app/admin/         painel da plataforma: entrar, visão geral, empresas e licenças, administradores
