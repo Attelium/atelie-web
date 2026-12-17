@@ -12,23 +12,23 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · lucide-react · motio
 ```bash
 npm install
 cp .env.example .env.local   # ajuste API_URL para o endereço da API
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3001 (a API usa a 3000)
 ```
 
 | Variável | O que faz |
 |---|---|
-| `API_URL` | Endereço da API do Ateliê (ex.: `http://localhost:3333`). Repassado ao navegador pelo `next.config.ts` no build. |
+| `API_URL` | Endereço da API do Ateliê (ex.: `http://localhost:3000`). Repassado ao navegador pelo `next.config.ts` no build. |
 | `NEXT_PUBLIC_DEMO_MODE` | `true` = tudo com dados de exemplo, sem backend. |
 
 Também dá para testar sem backend pelo botão **“Explorar a demonstração”** na tela de entrada.
 
-> O backend precisa liberar CORS para o endereço do frontend.
+> O backend precisa liberar CORS para o endereço do frontend: no `.env` da API, `CORS_ORIGIN=http://localhost:3001`.
 
 ## O que está ligado à API
 
 | Tela | Rotas |
 |---|---|
-| Entrar | `POST /api/auth/login`, `GET /api/auth/me` (JWT salvo no navegador; 401 desloga). A tela de cadastro foi retirada por enquanto: empresas novas são criadas pelo painel admin |
+| Entrar | `POST /api/auth/login`, `GET /api/auth/me` (JWT salvo no navegador; 401 desloga). A tela de cadastro foi retirada por enquanto: empresas novas só nascem no painel admin (`POST /api/admin/businesses`); a API não tem mais `/api/auth/register` |
 | Nome da empresa | `GET/PUT /api/business` |
 | Clientes | `GET/POST /api/clients`, `PUT/DELETE /api/clients/{id}` |
 | Serviços | `GET/POST /api/services`, `PUT/DELETE /api/services/{id}` |
@@ -41,6 +41,8 @@ Também dá para testar sem backend pelo botão **“Explorar a demonstração�
 | Logs de alterações (owner) | `GET /api/audit-logs` (filtros `from`, `to`, `userId`, `entityType`, `action`, `q`) e `GET /api/audit-logs/report` |
 | Licença (aviso/bloqueio) | `license` vem em `/api/auth/me` e `/api/business`; um 403 com `code: "license_inactive"` mostra a tela de bloqueio |
 | Painel admin (`/admin`) | `/api/admin/*` com token próprio (`atelie.admin.token`), separado da sessão das empresas |
+| Uso do produto (`/admin/uso`) | `GET /api/admin/usage/overview`, `/series`, `/businesses/{id}` — MRR, funil de licenças, engajamento, adoção e rankings |
+| Saúde da API (`/admin/saude`) | `GET /api/admin/observability/overview`, `/routes`, `/routes/series`, `/events`, `/events/{requestId}`, `/process` — erros, latência (P50/P95/P99), eventos e saúde do processo; busque pelo `X-Request-Id` de uma resposta |
 | Indicador de conexão | `GET /api/health` |
 
 Fora do modo demonstração tudo vai para a API. No modo demonstração, os mesmos arquivos de
@@ -60,7 +62,7 @@ src/
   app/(auth)/        entrar
   app/(app)/         painel, agenda, clientes, servicos, financeiro, contas-a-pagar, contas-a-receber,
                      notificacoes, equipe, relatorios, logs
-  app/admin/         painel da plataforma: entrar, visão geral, empresas e licenças, administradores
+  app/admin/         painel da plataforma: entrar, visão geral, empresas e licenças, uso do produto, saúde da API, administradores
   components/ui/     botões, campos, modal, confirmação, toasts, skeletons, loader animado
   components/layout/ menu lateral, barra inferior (celular), avisos
   components/bills/  tela de contas, assistente de nova conta, pagar e editar recorrência

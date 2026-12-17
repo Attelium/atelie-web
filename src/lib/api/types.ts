@@ -44,14 +44,6 @@ export interface LoginInput {
 }
 export type LoginResponse = Session;
 
-export interface RegisterInput {
-  businessName: string;
-  name: string;
-  email: string;
-  password: string;
-}
-export type RegisterResponse = Session;
-
 export interface Client {
   id: string;
   name: string;

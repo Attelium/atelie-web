@@ -6,6 +6,7 @@ import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Activity,
   History,
   KeyRound,
   Plus,
@@ -24,11 +25,13 @@ import { Badge, Card, EmptyState, ErrorState, PageHeader, Segmented } from "@/co
 import { Modal } from "@/components/ui/modal";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { BarChart } from "@/components/charts/bar-chart";
 import { adminApi, type AdminBusinessDetail, type AdminState, type LicenseSnapshot } from "@/lib/api/admin";
+import { adminMetricsApi, type UsageBusiness } from "@/lib/api/admin-metrics";
 import { errorMessage } from "@/lib/api/http";
 import { useResource } from "@/lib/hooks";
 import { ROLE_LABEL } from "@/lib/permissions";
-import { cn, formatCurrency, formatDate, formatTime } from "@/lib/utils";
+import { addDays, cn, formatCurrency, formatDate, formatTime, shortDay, toDateInput } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 const STATES: AdminState[] = ["active", "trial", "expiring", "expired", "suspended", "cancelled"];
@@ -144,7 +147,7 @@ export default function AdminBusinessesPage() {
 
 /* ---------- detalhe ---------- */
 
-type Tab = "license" | "team" | "history";
+type Tab = "license" | "team" | "usage" | "history";
 
 function BusinessModal({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const { data, loading, error, reload } = useResource(() => adminApi.business(id), [id]);
@@ -221,6 +224,7 @@ function BusinessModal({ id, onClose, onChanged }: { id: string; onClose: () => 
             options={[
               { value: "license", label: "Licença", icon: <ShieldCheck /> },
               { value: "team", label: `Equipe (${data.users.length})`, icon: <Users /> },
+              { value: "usage", label: "Uso", icon: <Activity /> },
               { value: "history", label: "Histórico", icon: <History /> },
             ]}
           />
@@ -280,11 +284,74 @@ function BusinessModal({ id, onClose, onChanged }: { id: string; onClose: () => 
             </ul>
           )}
 
+          {tab === "usage" && <BusinessUsage id={id} />}
+
           {tab === "history" && <LicenseHistory history={data.history} />}
         </div>
       )}
       <ResetPasswordModal businessId={id} user={resetFor} onClose={() => setResetFor(null)} />
     </Modal>
+  );
+}
+
+/** Uso dos últimos 30 dias: ações, requisições à API e erros recentes (útil para suporte). */
+function BusinessUsage({ id }: { id: string }) {
+  const { data, loading, error, reload } = useResource(() => {
+    const to = new Date();
+    return adminMetricsApi.usageBusiness(id, { from: toDateInput(addDays(to, -29)), to: toDateInput(to) });
+  }, [id]);
+
+  if (loading && !data) return <SkeletonRows rows={4} />;
+  if (error || !data) return <ErrorState message={error ?? "Erro"} onRetry={() => reload()} />;
+
+  const sum = (f: (d: UsageBusiness["daily"][number]) => number) => data.daily.reduce((t, d) => t + f(d), 0);
+  const actions = sum((d) => Object.values(d.activity ?? {}).reduce((a, b) => a + b, 0));
+  const requests = data.requests.reduce((t, r) => t + r.requests, 0);
+  const errors = data.requests.reduce((t, r) => t + r.errors, 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Entradas" value={sum((d) => d.logins).toLocaleString("pt-BR")} hint={`${sum((d) => d.loginFailures)} falhas`} />
+        <Stat label="Ações no sistema" value={actions.toLocaleString("pt-BR")} />
+        <Stat label="Agendamentos criados" value={sum((d) => d.appointmentsCreated).toLocaleString("pt-BR")} />
+        <Stat label="Requisições à API" value={requests.toLocaleString("pt-BR")} hint={`${errors} com erro`} />
+      </div>
+
+      <div>
+        <h4 className="mb-3 font-semibold text-stone-900">Requisições por dia (30 dias)</h4>
+        {data.requests.length ? (
+          <BarChart
+            height="h-36"
+            series={[{ label: "Requisições", color: "bg-brand-500" }, { label: "Erros", color: "bg-red-500" }]}
+            format={(n) => n.toLocaleString("pt-BR")}
+            points={data.requests.map((r) => ({ label: shortDay(r.day), title: shortDay(r.day), values: [r.requests, r.errors] }))}
+          />
+        ) : (
+          <p className="py-4 text-center text-sm text-stone-400">Sem requisições registradas no período.</p>
+        )}
+      </div>
+
+      <div>
+        <h4 className="mb-3 font-semibold text-stone-900">Erros e lentidão recentes</h4>
+        {data.recentErrors.length ? (
+          <ul className="divide-y divide-stone-100 rounded-2xl border border-stone-100">
+            {data.recentErrors.map((e) => (
+              <li key={`${e.requestId}-${e.at}`} className="flex items-center gap-3 px-4 py-2.5">
+                <Badge tone={e.status >= 500 ? "red" : "amber"}>{e.status}</Badge>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-mono text-[13px] text-stone-800">{e.method} {e.route}</p>
+                  <p className="truncate text-xs text-stone-500">{e.message ?? (e.kind === "slow" ? "Resposta lenta" : "Erro")} · {e.requestId}</p>
+                </div>
+                <span className="shrink-0 text-xs text-stone-500">{formatDate(e.at, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-4 text-center text-sm text-stone-400">Nenhum erro recente.</p>
+        )}
+      </div>
+    </div>
   );
 }
 
