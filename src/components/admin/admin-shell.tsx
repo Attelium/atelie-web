@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Building2, LayoutDashboard, LogOut, ShieldCheck, UserCog } from "lucide-react";
+import { Activity, Building2, LayoutDashboard, LogOut, ShieldCheck, TrendingUp, UserCog } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { href: "/admin", label: "Visão geral", icon: LayoutDashboard, exact: true },
   { href: "/admin/empresas", label: "Empresas e licenças", icon: Building2 },
+  { href: "/admin/uso", label: "Uso do produto", icon: TrendingUp },
+  { href: "/admin/saude", label: "Saúde da API", icon: Activity },
   { href: "/admin/administradores", label: "Administradores", icon: UserCog },
 ];
 

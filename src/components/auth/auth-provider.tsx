@@ -5,7 +5,7 @@ import { authApi } from "@/lib/api/auth";
 import { LICENSE_EVENT, tokenStore, UNAUTHORIZED_EVENT } from "@/lib/api/http";
 import { isDemo, setDemo } from "@/lib/api/mode";
 import { setMockBusiness } from "@/lib/api/mock/db";
-import type { Business, License, RegisterInput, Session, User } from "@/lib/api/types";
+import type { Business, License, Session, User } from "@/lib/api/types";
 import { can, type Permission } from "@/lib/permissions";
 
 const USER_KEY = "atelie.user";
@@ -19,7 +19,6 @@ interface AuthState {
   ready: boolean;
   demo: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (input: RegisterInput) => Promise<User>;
   enterDemo: () => Promise<User>;
   logout: () => void;
   setBusinessName: (name: string) => Promise<void>;
@@ -122,8 +121,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => start(await authApi.login({ email, password })), [start]);
 
-  const register = useCallback(async (input: RegisterInput) => start(await authApi.register(input)), [start]);
-
   const enterDemo = useCallback(async () => {
     setDemo(true);
     return login("demo@atelie.app", "demo");
@@ -145,8 +142,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [activate]);
 
   const value = useMemo<AuthState>(
-    () => ({ user, businessName, license, ready, demo, login, register, enterDemo, logout, setBusinessName, refreshSession, can: (p) => can(user?.role, p) }),
-    [user, businessName, license, ready, demo, login, register, enterDemo, logout, setBusinessName, refreshSession],
+    () => ({ user, businessName, license, ready, demo, login, enterDemo, logout, setBusinessName, refreshSession, can: (p) => can(user?.role, p) }),
+    [user, businessName, license, ready, demo, login, enterDemo, logout, setBusinessName, refreshSession],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

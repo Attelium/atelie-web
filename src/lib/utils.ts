@@ -74,3 +74,9 @@ export const uid = () =>
     : Math.random().toString(36).slice(2) + Date.now().toString(36);
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** "2026-12-17" ou "2026-12-17T00:00:00.000Z" → "17/12" (sem converter fuso). */
+export function shortDay(s: string) {
+  const [, m, d] = s.slice(0, 10).split("-");
+  return `${d}/${m}`;
+}
