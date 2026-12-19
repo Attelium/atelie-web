@@ -3,7 +3,7 @@
 Sistema de gestão para negócios de serviço (salões, estúdios, ateliês…): clientes, agenda,
 serviços, financeiro, equipe e importação de dados da V3. Multiempresa: cada empresa
 (`businessId`) tem seus próprios usuários com perfis **Proprietário(a)**, **Administrador(a)**,
-**Atendente** e **Profissional**.
+**Atendente** e **Profissional**
 
 Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · lucide-react · motion.
 
