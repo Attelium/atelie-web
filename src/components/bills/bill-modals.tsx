@@ -14,7 +14,7 @@ import { financeApi } from "@/lib/api/finance";
 import { errorMessage } from "@/lib/api/http";
 import type { PaymentMethod } from "@/lib/api/types";
 import { useOnChange } from "@/lib/hooks";
-import { centsToInput, EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT, parseMoney } from "@/lib/labels";
+import { centsToInput, EXPENSE_CATEGORIES, INCOME_CATEGORIES, MAX_CENTS, PAYMENT, parseMoney, TOO_HIGH } from "@/lib/labels";
 import { ruleProgress } from "@/lib/recurrence";
 import { formatCurrency, formatDate, toDateInput } from "@/lib/utils";
 
@@ -25,6 +25,7 @@ export function PayModal({ bill, onClose, onPaid }: { bill: Bill | null; onClose
   const [date, setDate] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("pix");
   const [error, setError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
   useOnChange(bill, (b) => {
@@ -33,6 +34,7 @@ export function PayModal({ bill, onClose, onPaid }: { bill: Bill | null; onClose
     setDate(toDateInput(new Date()));
     setMethod(b.paymentMethod);
     setError(null);
+    setDateError(undefined);
   });
 
   if (!bill) return <Modal open={false} onClose={onClose} title="">{null}</Modal>;
@@ -43,6 +45,10 @@ export function PayModal({ bill, onClose, onPaid }: { bill: Bill | null; onClose
     if (!bill) return;
     const cents = parseMoney(amount);
     if (!Number.isFinite(cents) || cents <= 0) return setError("Digite um valor maior que zero.");
+    if (cents > MAX_CENTS) return setError(TOO_HIGH);
+    setError(null);
+    if (!date) return setDateError(income ? "Escolha quando recebeu." : "Escolha quando pagou.");
+    setDateError(undefined);
     setSaving(true);
     try {
       const input = {
@@ -81,7 +87,7 @@ export function PayModal({ bill, onClose, onPaid }: { bill: Bill | null; onClose
         {bill.estimated && <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800">O valor desta conta muda a cada mês. Confira o valor da fatura: o sugerido é a média dos últimos pagamentos.</p>}
         <div className="grid grid-cols-2 gap-3">
           <MoneyInput label={income ? "Valor recebido" : "Valor pago"} value={amount} onChange={(e) => setAmount(e.target.value)} error={error ?? undefined} autoFocus />
-          <Input label={income ? "Recebido em" : "Pago em"} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input label={income ? "Recebido em" : "Pago em"} type="date" value={date} onChange={(e) => setDate(e.target.value)} error={dateError} />
         </div>
         <Select label="Forma de pagamento" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
           {Object.entries(PAYMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -126,6 +132,8 @@ export function RuleModal({ rule, today, onClose, onSaved }: { rule: RecurringRu
     const errs: Record<string, string> = {};
     if (f.description.trim().length < 2) errs.description = "Dê um nome para a conta.";
     if (!Number.isFinite(cents) || cents < 0) errs.amount = "Valor inválido.";
+    else if (cents > MAX_CENTS) errs.amount = TOO_HIGH;
+    else if (cents !== rule.amountCents && !f.effectiveFrom) errs.effectiveFrom = "Escolha a partir de quando.";
     if (f.ends === "date" && (!f.endDate || f.endDate < rule.startDate)) errs.endDate = "Data inválida.";
     if (f.ends === "count" && !(Number(f.installments) >= 1)) errs.installments = "Mínimo 1.";
     setErrors(errs);
@@ -164,7 +172,7 @@ export function RuleModal({ rule, today, onClose, onSaved }: { rule: RecurringRu
         <Input label="Descrição" value={f.description} onChange={(e) => set({ description: e.target.value })} error={errors.description} />
         <div className="grid grid-cols-2 gap-3">
           <MoneyInput label={rule.amountKind === "variable" ? "Valor estimado" : rule.installments ? "Valor da parcela" : "Valor"} value={f.amount} onChange={(e) => set({ amount: e.target.value })} error={errors.amount} />
-          <Input label="Novo valor vale a partir de" type="date" value={f.effectiveFrom} min={rule.startDate} onChange={(e) => set({ effectiveFrom: e.target.value })} />
+          <Input label="Novo valor vale a partir de" type="date" value={f.effectiveFrom} min={rule.startDate} onChange={(e) => set({ effectiveFrom: e.target.value })} error={errors.effectiveFrom} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Select label="Categoria" value={f.category} onChange={(e) => set({ category: e.target.value })}>

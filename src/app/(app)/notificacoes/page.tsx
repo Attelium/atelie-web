@@ -80,6 +80,7 @@ function Activity() {
   const [more, setMore] = useState<NotificationEvent[]>([]);
   const [hasMore, setHasMore] = useState<boolean | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [type, setType] = useState<EventType | "">("");
   const [now] = useState(() => Date.now());
 
@@ -93,10 +94,13 @@ function Activity() {
     const last = events.at(-1);
     if (!last) return;
     setLoadingMore(true);
+    setMoreError(null);
     try {
-      const page = await notificationsApi.feed({ limit: 30, before: last.createdAt });
+      const page = await notificationsApi.feed({ limit: 30, before: last.createdAt, beforeId: last.id });
       setMore((m) => [...m, ...page.data]);
       setHasMore(page.hasMore);
+    } catch (e) {
+      setMoreError(errorMessage(e));
     } finally {
       setLoadingMore(false);
     }
@@ -163,7 +167,8 @@ function Activity() {
       {!visible.length && <p className="py-6 text-center text-sm text-stone-400">Nada desse tipo nas atividades carregadas.</p>}
 
       {canLoadMore && (
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-2">
+          {moreError && <p className="text-sm text-red-600">{moreError}</p>}
           <Button variant="outline" loading={loadingMore} onClick={loadMore}>Carregar mais antigas</Button>
         </div>
       )}

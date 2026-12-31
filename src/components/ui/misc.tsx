@@ -108,10 +108,10 @@ interface Option<T extends string> {
   label: string;
   icon?: React.ReactNode;
 }
-/** Controle segmentado com "pílula" animada. */
+/** Controle segmentado com "pílula" animada. Se não couber, rola dentro da própria faixa. */
 export function Segmented<T extends string>({ options, value, onChange, id, className }: { options: Option<T>[]; value: T; onChange: (v: T) => void; id: string; className?: string }) {
   return (
-    <div className={cn("inline-flex rounded-xl bg-stone-100 p-1", className)} role="tablist">
+    <div className={cn("scrollbar-thin inline-flex max-w-full overflow-x-auto rounded-xl bg-stone-100 p-1", className)} role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -119,7 +119,7 @@ export function Segmented<T extends string>({ options, value, onChange, id, clas
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn("relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors [&>svg]:h-4 [&>svg]:w-4", value === o.value ? "text-stone-900" : "text-stone-500 hover:text-stone-800")}
+          className={cn("relative flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors [&>svg]:h-4 [&>svg]:w-4", value === o.value ? "text-stone-900" : "text-stone-500 hover:text-stone-800")}
         >
           {value === o.value && <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-lg bg-white shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
           <span className="relative flex items-center gap-1.5">

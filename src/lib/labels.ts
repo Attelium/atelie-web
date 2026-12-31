@@ -37,6 +37,10 @@ export function formatDuration(min: number) {
   return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
 
+/** Teto de um valor na API: R$ 20 milhões. */
+export const MAX_CENTS = 2_000_000_000;
+export const TOO_HIGH = "O valor máximo é R$ 20 milhões.";
+
 /** "R$ 90,00" -> 9000 ; aceita "90", "90,5", "1.234,56" */
 export function parseMoney(v: string) {
   const clean = v.replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");

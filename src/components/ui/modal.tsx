@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
@@ -17,20 +17,31 @@ interface ModalProps {
   size?: "sm" | "md" | "lg";
 }
 
+/** Diálogos abertos: com um sobre o outro, Esc fecha só o de cima. */
+const stack: string[] = [];
+
 const widths = { sm: "sm:max-w-md", md: "sm:max-w-lg", lg: "sm:max-w-2xl" };
 
 /** Diálogo central no desktop; no celular vira uma "gaveta" que sobe de baixo. */
 export function Modal({ open, onClose, title, description, icon, children, footer, size = "md" }: ModalProps) {
+  const id = useId();
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
+    stack.push(id);
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      stack.splice(stack.indexOf(id), 1);
+      if (!stack.length) document.body.style.overflow = "";
     };
-  }, [open, onClose]);
+  }, [open, id]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && stack.at(-1) === id && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose, id]);
 
   if (typeof document === "undefined") return null;
 

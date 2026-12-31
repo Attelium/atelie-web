@@ -57,9 +57,14 @@ const ENTITY: Record<string, { noun: string; article: "o" | "a"; label: string }
   recurring: { noun: "conta recorrente", article: "a", label: "Contas recorrentes" },
 };
 
+/** Os mesmos grupos que os cards do resumo contam. */
+const CREATED = "create,register";
+const CHANGED = "update,status_change,license_update,license_extend";
+
 const ACTIONS: { value: string; label: string }[] = [
-  { value: "create", label: "Criações" },
-  { value: "update", label: "Alterações" },
+  { value: CREATED, label: "Criações" },
+  { value: CHANGED, label: "Todas as alterações" },
+  { value: "update", label: "Edições" },
   { value: "status_change", label: "Mudança de status" },
   { value: "delete", label: "Exclusões" },
   { value: "login", label: "Entradas no sistema" },
@@ -88,6 +93,7 @@ const ACTION_STYLE: Record<string, { icon: LucideIcon; tone: string; verb: strin
 const AUTO_REASON: Record<string, string> = {
   appointment_confirmed: "ao confirmar o agendamento",
   appointment_completed: "ao concluir o atendimento",
+  appointment_reopened: "ao desfazer a conclusão",
   appointment_unconfirmed: "o agendamento deixou de estar confirmado",
 };
 
@@ -108,6 +114,7 @@ const FIELD: Record<string, string> = {
   role: "Papel",
   active: "Ativo",
   password: "Senha",
+  passwordChanged: "Senha trocada",
   description: "Descrição",
   priceCents: "Preço",
   durationMinutes: "Duração",
@@ -125,6 +132,7 @@ const FIELD: Record<string, string> = {
   amountCents: "Valor",
   category: "Categoria",
   paymentMethod: "Forma de pagamento",
+  paid: "Pago",
   paidAt: "Pago em",
   dueDate: "Vencimento",
   date: "Data",
@@ -226,6 +234,8 @@ function browserOf(ua: string | null | undefined) {
 
 type PeriodKey = "today" | "7d" | "30d" | "90d" | "custom";
 const PAGE_SIZE = 30;
+/** Limite da API para o resumo; a lista não tem limite. */
+const MAX_SUMMARY_DAYS = 366;
 
 function rangeOf(key: PeriodKey, custom: { from: string; to: string }) {
   const today = new Date();
@@ -265,7 +275,8 @@ function Logs() {
   const key = JSON.stringify(filter);
 
   const team = useResource(() => teamApi.list().catch(() => []), []);
-  const summary = useResource(() => auditApi.report(range.from, range.to), [range.from, range.to]);
+  const tooLong = daysBetween(range.from, range.to) > MAX_SUMMARY_DAYS;
+  const summary = useResource(() => (tooLong ? Promise.resolve(undefined) : auditApi.report(range.from, range.to)), [range.from, range.to]);
   const first = useResource(() => auditApi.list({ ...filter, page: 1, pageSize: PAGE_SIZE }), [key]);
 
   // Páginas seguintes ("Carregar mais"), zeradas quando o filtro muda.
@@ -325,7 +336,13 @@ function Logs() {
         </Card>
       )}
 
-      <Summary data={summary.data} loading={summary.loading} onPickUser={(id) => setUserId(id ?? "")} onPickAction={setAction} />
+      {tooLong ? (
+        <Card className="mb-5 border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-800">O resumo aparece em períodos de até {MAX_SUMMARY_DAYS} dias. A lista abaixo mostra o período inteiro.</Card>
+      ) : summary.error ? (
+        <Card className="mb-5"><ErrorState message={summary.error} onRetry={() => summary.reload()} /></Card>
+      ) : (
+        <Summary data={summary.data} loading={summary.loading} onPickUser={(id) => setUserId(id ?? "")} onPickAction={(a) => { clear(); setAction(a); }} />
+      )}
 
       <Card className="mb-5 space-y-4 p-4">
         <div className="scrollbar-thin overflow-x-auto">
@@ -399,6 +416,8 @@ function Logs() {
   );
 }
 
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+
 function dayTitle(day: string) {
   const today = toDateInput(new Date());
   const yesterday = toDateInput(addDays(new Date(), -1));
@@ -410,11 +429,11 @@ function dayTitle(day: string) {
 function Summary({ data, loading, onPickUser, onPickAction }: { data?: import("@/lib/api/audit").AuditReport; loading: boolean; onPickUser: (id: string | null) => void; onPickAction: (a: string) => void }) {
   if (loading) return <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>;
   if (!data) return null;
-  const count = (a: string) => data.byAction.find((x) => x.action === a)?.count ?? 0;
+  const count = (actions: string) => data.byAction.filter((x) => actions.split(",").includes(x.action)).reduce((s, x) => s + x.count, 0);
   const cards = [
     { label: "Registros no período", value: data.total, action: "" },
-    { label: "Criações", value: count("create") + count("register"), action: "create" },
-    { label: "Alterações", value: count("update") + count("status_change") + count("license_update") + count("license_extend"), action: "update" },
+    { label: "Criações", value: count(CREATED), action: CREATED },
+    { label: "Alterações", value: count(CHANGED), action: CHANGED },
     { label: "Exclusões", value: count("delete"), action: "delete" },
   ];
   const people = data.byUser.slice(0, 5);

@@ -18,7 +18,7 @@ import { errorMessage } from "@/lib/api/http";
 import { servicesApi } from "@/lib/api/services";
 import type { Service, ServiceColor } from "@/lib/api/types";
 import { useOnChange, useResource } from "@/lib/hooks";
-import { SERVICE_COLORS, centsToInput, formatDuration, parseMoney } from "@/lib/labels";
+import { SERVICE_COLORS, MAX_CENTS, TOO_HIGH, centsToInput, formatDuration, parseMoney } from "@/lib/labels";
 import { cn, formatCurrency, normalize } from "@/lib/utils";
 
 export default function ServicesPage() {
@@ -81,7 +81,7 @@ function Services() {
 
       <div className="relative mb-5 max-w-md">
         <Search className="absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-stone-400" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar serviço…" className="h-11 w-full rounded-xl border border-stone-200 bg-white pr-3 pl-10 outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar serviço" placeholder="Buscar serviço…" className="h-11 w-full rounded-xl border border-stone-200 bg-white pr-3 pl-10 outline-none focus:border-brand-300 focus:ring-4 focus:ring-brand-100" />
       </div>
 
       {loading ? (
@@ -154,12 +154,16 @@ function ServiceForm({ open, service, onClose, onSaved }: { open: boolean; servi
     setForm(service ? { name: service.name, description: service.description, duration: service.durationMinutes, price: centsToInput(service.priceCents), color: service.color } : { name: "", description: "", duration: 60, price: "", color: "plum" });
   });
 
+  // Um serviço com outra duração (ex.: 75 min) também mostra a dele.
+  const durations = service && !DURATIONS.includes(service.durationMinutes) ? [...DURATIONS, service.durationMinutes].sort((a, b) => a - b) : DURATIONS;
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const priceCents = parseMoney(form.price);
     const errs: Record<string, string> = {};
     if (form.name.trim().length < 2) errs.name = "Dê um nome ao serviço.";
     if (!Number.isFinite(priceCents) || priceCents < 0) errs.price = "Digite um valor, por exemplo 90,00.";
+    else if (priceCents > MAX_CENTS) errs.price = TOO_HIGH;
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSaving(true);
@@ -186,7 +190,7 @@ function ServiceForm({ open, service, onClose, onSaved }: { open: boolean; servi
         <div>
           <p className="mb-1.5 text-sm font-medium text-stone-700">Duração</p>
           <div className="flex flex-wrap gap-2">
-            {DURATIONS.map((d) => (
+            {durations.map((d) => (
               <button type="button" key={d} onClick={() => setForm({ ...form, duration: d })} className={cn("rounded-xl border px-3 py-2 text-sm font-medium transition", form.duration === d ? "border-brand-500 bg-brand-50 text-brand-800" : "border-stone-200 text-stone-600 hover:border-stone-300")}>
                 {formatDuration(d)}
               </button>

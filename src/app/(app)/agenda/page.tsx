@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, CalendarDays, CalendarX2, Check, CheckCheck, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, Trash2, UserX } from "lucide-react";
+import { Ban, CalendarDays, CalendarX2, Check, CheckCheck, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, Trash2, Undo2, UserX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { RequirePermission } from "@/components/auth/require-permission";
@@ -17,7 +17,7 @@ import { errorMessage } from "@/lib/api/http";
 import { servicesApi } from "@/lib/api/services";
 import { teamApi } from "@/lib/api/team";
 import type { Appointment, AppointmentStatus } from "@/lib/api/types";
-import { useResource } from "@/lib/hooks";
+import { useOpenFromUrl, useResource } from "@/lib/hooks";
 import { SERVICE_COLORS, STATUS, formatDuration } from "@/lib/labels";
 import { addDays, cn, formatCurrency, formatTime, sameDay, startOfDay, whatsappLink } from "@/lib/utils";
 
@@ -60,13 +60,18 @@ function Agenda() {
   const dayList = useMemo(() => (appts.data ?? []).filter((a) => sameDay(new Date(a.startsAt), selected)), [appts.data, selected]);
   const byId = <T extends { id: string }>(arr: T[], id: string) => arr.find((x) => x.id === id);
 
+  // Atalho do Painel: abre o formulário quando clientes, serviços e equipe já carregaram.
+  useOpenFromUrl(manage && !!lookups.data, () => setForm({ open: true, appt: null }));
+
   async function setStatus(a: Appointment, status: AppointmentStatus) {
     appts.setData((d) => d?.map((x) => (x.id === a.id ? { ...x, status } : x)));
     try {
       await appointmentsApi.setStatus(a.id, status);
       const value = formatCurrency(a.priceCents);
-      if (status === "completed") toast({ kind: "success", title: "Atendimento concluído", description: `${value} recebido e lançado no financeiro.` });
+      if (a.status === "completed") toast({ kind: "info", title: "Conclusão desfeita", description: `${value} voltou para contas a receber.` });
+      else if (status === "completed") toast({ kind: "success", title: "Atendimento concluído", description: `${value} recebido e lançado no financeiro.` });
       else if (status === "confirmed") toast({ kind: "success", title: "Agendamento confirmado", description: `${value} entrou em contas a receber.` });
+      else if (status === "scheduled") toast({ kind: "success", title: "Horário de volta na agenda" });
       else if (a.status === "confirmed" && (status === "cancelled" || status === "no_show")) toast({ kind: "info", title: status === "cancelled" ? "Agendamento cancelado" : "Marcado como “não veio”", description: `Os ${value} a receber foram cancelados.` });
     } catch (e) {
       appts.setData((d) => d?.map((x) => (x.id === a.id ? a : x)));
@@ -183,6 +188,7 @@ function Agenda() {
                         {!done && <Button size="sm" onClick={() => setStatus(a, "completed")}><CheckCheck className="h-4 w-4" /> Concluir</Button>}
                         {!done && <Button size="sm" variant="ghost" onClick={() => setStatus(a, "no_show")}><UserX className="h-4 w-4" /> Não veio</Button>}
                         {!done && <Button size="sm" variant="ghost" onClick={() => setStatus(a, "cancelled")}><Ban className="h-4 w-4" /> Cancelar</Button>}
+                        {done && <Button size="sm" variant="ghost" onClick={() => setStatus(a, a.status === "completed" ? "confirmed" : "scheduled")}><Undo2 className="h-4 w-4" /> Desfazer</Button>}
                         {!done && client?.phone && (
                           <a href={`${whatsappLink(client.phone)}?text=${msg}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
                             <MessageCircle className="h-4 w-4" /> Lembrar
@@ -201,7 +207,7 @@ function Agenda() {
         </ul>
       )}
 
-      <AppointmentForm open={form.open} appointment={form.appt} onClose={() => setForm({ open: false, appt: null })} onSaved={() => appts.reload(true)} defaultDate={selected} clients={clients} services={services} professionals={professionals} />
+      <AppointmentForm open={form.open} appointment={form.appt} onClose={() => setForm({ open: false, appt: null })} onSaved={() => appts.reload(true)} defaultDate={selected} clients={clients} services={services} team={team} />
     </>
   );
 }

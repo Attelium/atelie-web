@@ -25,16 +25,16 @@ export function StateBadge({ state }: { state: AdminState }) {
   return <Badge tone={STATE[state].tone}>{STATE[state].label}</Badge>;
 }
 
-/** "Vence em 12 dias (03/01/2027)", "Venceu há 3 dias", "Sem vencimento". */
+/** "Vence hoje", "Vence em 12 dias (03/01/2027)", "Venceu há 3 dias", "Sem vencimento". */
 export function ExpiryText({ license, className }: { license: Pick<AdminLicense, "expiresAt" | "daysLeft">; className?: string }) {
   if (!license.expiresAt) return <span className={cn("text-stone-500", className)}>Sem vencimento</span>;
   const d = license.daysLeft ?? 0;
   const date = formatDate(license.expiresAt, { day: "2-digit", month: "2-digit", year: "numeric" });
-  if (d <= 0)
-    return <span className={cn("text-red-600", className)}>Venceu {d === 0 ? "hoje" : `há ${-d} ${d === -1 ? "dia" : "dias"}`} · {date}</span>;
+  if (new Date(license.expiresAt) <= new Date())
+    return <span className={cn("text-red-600", className)}>Venceu {d >= 0 ? "hoje" : `há ${-d} ${d === -1 ? "dia" : "dias"}`} · {date}</span>;
   return (
     <span className={cn(d <= 7 ? "text-amber-700" : "text-stone-600", className)}>
-      {d === 1 ? "Vence amanhã" : `Vence em ${d} dias`} · {date}
+      {d <= 0 ? "Vence hoje" : d === 1 ? "Vence amanhã" : `Vence em ${d} dias`} · {date}
     </span>
   );
 }
@@ -66,11 +66,15 @@ export function draftFrom(l?: AdminLicense & { notes?: string }): LicenseDraft {
   };
 }
 
+/** Teto da mensalidade na API. */
+const MAX_MONTHLY = 100_000_000;
+
 export function draftErrors(d: LicenseDraft) {
   const e: Partial<Record<keyof LicenseDraft, string>> = {};
   if (d.plan.trim().length < 2) e.plan = "Informe o plano.";
   if (!d.noExpiry && !d.expiresOn) e.expiresOn = "Escolha a data de vencimento.";
   if (d.price && Number.isNaN(parseMoney(d.price))) e.price = "Valor inválido.";
+  else if (d.price && parseMoney(d.price) > MAX_MONTHLY) e.price = "O valor máximo é R$ 1 milhão.";
   if (!d.unlimitedUsers && !(Number(d.maxUsers) >= 1)) e.maxUsers = "Mínimo 1.";
   return e;
 }

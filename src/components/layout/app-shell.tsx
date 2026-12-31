@@ -174,7 +174,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   }, []);
   return (
     <header className="sticky top-0 z-20 border-b border-stone-200/60 bg-cream/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-10">
         <button
           onClick={onMenu}
           className="rounded-lg p-2 text-stone-600 hover:bg-stone-100 lg:hidden"
@@ -188,7 +188,9 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <div className="flex-1" />
         {demo ? (
           <Badge tone="amber" className="py-1">
-            <FlaskConical className="h-3.5 w-3.5" /> Modo demonstração
+            <FlaskConical className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Demo</span>
+            <span className="hidden sm:inline">Modo demonstração</span>
           </Badge>
         ) : (
           online !== null && (

@@ -66,10 +66,13 @@ export function BarChart({ series, points, format, height = "h-56", maxLabels = 
           <span key={`${p.label}-l${i}`} className="min-w-0 flex-1 truncate text-center text-[10px] text-stone-400">{i % every === 0 ? p.label : ""}</span>
         ))}
       </div>
-      <table className="sr-only">
-        <thead><tr><th>Item</th>{series.map((s) => <th key={s.label}>{s.label}</th>)}</tr></thead>
-        <tbody>{points.map((p, i) => <tr key={i}><td>{p.title ?? p.label}</td>{p.values.map((v, j) => <td key={j}>{format(v)}</td>)}</tr>)}</tbody>
-      </table>
+      {/* Na div: uma tabela ignora a largura de 1px do sr-only e estoura a tela no celular. */}
+      <div className="sr-only">
+        <table>
+          <thead><tr><th>Item</th>{series.map((s) => <th key={s.label}>{s.label}</th>)}</tr></thead>
+          <tbody>{points.map((p, i) => <tr key={i}><td>{p.title ?? p.label}</td>{p.values.map((v, j) => <td key={j}>{format(v)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -61,11 +61,14 @@ export function CashflowChart({ data }: { data: Point[] }) {
         ))}
       </div>
       <div className="h-6" />
-      <table className="sr-only">
-        <caption>Entradas e saídas por mês</caption>
-        <thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th></tr></thead>
-        <tbody>{data.map((d) => <tr key={d.month}><td>{d.month}</td><td>{formatCurrency(d.incomeCents)}</td><td>{formatCurrency(d.expenseCents)}</td></tr>)}</tbody>
-      </table>
+      {/* Na div: uma tabela ignora a largura de 1px do sr-only e estoura a tela no celular. */}
+      <div className="sr-only">
+        <table>
+          <caption>Entradas e saídas por mês</caption>
+          <thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th></tr></thead>
+          <tbody>{data.map((d) => <tr key={d.month}><td>{d.month}</td><td>{formatCurrency(d.incomeCents)}</td><td>{formatCurrency(d.expenseCents)}</td></tr>)}</tbody>
+        </table>
+      </div>
     </div>
   );
 }
