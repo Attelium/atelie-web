@@ -80,8 +80,9 @@ export type PreferencesPatch = Partial<Omit<NotificationPreferences, "events" | 
 };
 
 const real = {
-  feed: ({ limit = 20, before }: { limit?: number; before?: string } = {}) =>
-    http<NotificationFeed>(`/api/notifications?${new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}) })}`),
+  /** `before` + `beforeId`: continua depois da última atividade recebida. */
+  feed: ({ limit = 20, before, beforeId }: { limit?: number; before?: string; beforeId?: string } = {}) =>
+    http<NotificationFeed>(`/api/notifications?${new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}), ...(beforeId ? { beforeId } : {}) })}`),
   markRead: (upTo?: string) => http<{ lastReadAt: string }>("/api/notifications/read", { method: "POST", body: upTo ? { upTo } : {} }),
   settings: () => http<NotificationPreferences>("/api/notifications/settings"),
   saveSettings: (patch: PreferencesPatch) => http<NotificationPreferences>("/api/notifications/settings", { method: "PUT", body: patch }),

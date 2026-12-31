@@ -41,6 +41,9 @@ export default function ReportsPage() {
 }
 
 type PeriodKey = "month" | "last" | "7d" | "30d" | "year" | "custom";
+/** Limite da API para um relatório (dois anos). */
+const MAX_DAYS = 731;
+
 type Tab = "overview" | "finance" | "appointments" | "services" | "clients";
 
 function periodFor(key: PeriodKey, custom: { from: string; to: string }): ReportPeriod {
@@ -87,7 +90,9 @@ function Reports() {
   const [periodKey, setPeriodKey] = useState<PeriodKey>("month");
   const [custom, setCustom] = useState(() => ({ from: toDateInput(addDays(new Date(), -29)), to: toDateInput(new Date()) }));
   const [tab, setTab] = useState<Tab>("overview");
-  const customValid = custom.from && custom.to && custom.from <= custom.to;
+  const ordered = !!custom.from && !!custom.to && custom.from <= custom.to;
+  const tooLong = ordered && (Date.parse(custom.to) - Date.parse(custom.from)) / 86_400_000 + 1 > MAX_DAYS;
+  const customValid = ordered && !tooLong;
   const period = useMemo(() => periodFor(periodKey === "custom" && !customValid ? "30d" : periodKey, custom), [periodKey, custom, customValid]);
   const { data, loading, error, reload } = useResource(() => reportsApi.get(period), [period.from, period.to]);
 
@@ -126,9 +131,10 @@ function Reports() {
         {periodKey === "custom" && (
           <div className="mt-4 grid max-w-md grid-cols-2 gap-3">
             <Input label="De" type="date" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
-            <Input label="Até" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} error={!customValid ? "Data final antes da inicial." : undefined} />
+            <Input label="Até" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} error={!ordered ? "Data final antes da inicial." : tooLong ? `Escolha um período de até ${MAX_DAYS} dias.` : undefined} />
           </div>
         )}
+        {periodKey === "custom" && !customValid && <p className="mt-3 text-sm text-amber-700">Enquanto o período não é válido, os números abaixo são dos últimos 30 dias.</p>}
         {data && (
           <p className="mt-3 text-sm text-stone-500">
             {formatDate(`${data.period.first}T12:00:00`)} a {formatDate(`${data.period.last}T12:00:00`)} · comparando com {formatDate(`${data.previousPeriod.first}T12:00:00`)} a {formatDate(`${data.previousPeriod.last}T12:00:00`)}
