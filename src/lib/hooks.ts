@@ -64,6 +64,19 @@ export function useResource<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   return { data, setData, error, loading, reload };
 }
 
+/** Atalho `?novo=1`: abre o formulário uma vez, assim que `ready`, e limpa o endereço. */
+export function useOpenFromUrl(ready: boolean, open: () => void) {
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
+  useEffect(() => {
+    if (!ready || !new URLSearchParams(window.location.search).has("novo")) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    openRef.current();
+  }, [ready]);
+}
+
 export function useDebounced<T>(value: T, ms = 250) {
   const [v, setV] = useState(value);
   useEffect(() => {

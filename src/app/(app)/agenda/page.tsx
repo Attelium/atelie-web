@@ -17,7 +17,7 @@ import { errorMessage } from "@/lib/api/http";
 import { servicesApi } from "@/lib/api/services";
 import { teamApi } from "@/lib/api/team";
 import type { Appointment, AppointmentStatus } from "@/lib/api/types";
-import { useResource } from "@/lib/hooks";
+import { useOpenFromUrl, useResource } from "@/lib/hooks";
 import { SERVICE_COLORS, STATUS, formatDuration } from "@/lib/labels";
 import { addDays, cn, formatCurrency, formatTime, sameDay, startOfDay, whatsappLink } from "@/lib/utils";
 
@@ -59,6 +59,9 @@ function Agenda() {
 
   const dayList = useMemo(() => (appts.data ?? []).filter((a) => sameDay(new Date(a.startsAt), selected)), [appts.data, selected]);
   const byId = <T extends { id: string }>(arr: T[], id: string) => arr.find((x) => x.id === id);
+
+  // Atalho do Painel: abre o formulário quando clientes, serviços e equipe já carregaram.
+  useOpenFromUrl(manage && !!lookups.data, () => setForm({ open: true, appt: null }));
 
   async function setStatus(a: Appointment, status: AppointmentStatus) {
     appts.setData((d) => d?.map((x) => (x.id === a.id ? { ...x, status } : x)));

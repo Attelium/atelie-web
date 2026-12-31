@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { clientsApi } from "@/lib/api/clients";
 import { errorMessage } from "@/lib/api/http";
 import type { Client } from "@/lib/api/types";
-import { useDebounced, useResource } from "@/lib/hooks";
+import { useDebounced, useOpenFromUrl, useResource } from "@/lib/hooks";
 import { formatDate, normalize, whatsappLink } from "@/lib/utils";
 
 type Sort = "name" | "recent";
@@ -48,6 +48,7 @@ function Clients() {
     setEditing(null);
     setFormOpen(true);
   };
+  useOpenFromUrl(can("clients.create"), openNew);
   const openEdit = (c: Client) => {
     setEditing(c);
     setFormOpen(true);
@@ -94,6 +95,7 @@ function Clients() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Buscar cliente"
               placeholder="Buscar por nome, telefone ou observação…"
               className="h-11 w-full rounded-xl border border-stone-200 bg-stone-50/60 pr-3 pl-10 text-[15px] outline-none focus:border-brand-300 focus:bg-white focus:ring-4 focus:ring-brand-100"
             />

@@ -54,16 +54,26 @@ export function greeting() {
   return "Boa noite";
 }
 
-/** Formata telefone brasileiro enquanto a pessoa digita. */
+/** Formata telefone brasileiro enquanto a pessoa digita; com "+" na frente, deixa o número de fora como está. */
 export function maskPhone(v: string) {
-  const d = v.replace(/\D/g, "").slice(0, 11);
+  const all = v.replace(/\D/g, "");
+  if (v.trim().startsWith("+")) return `+${all.slice(0, 15)}`;
+  // Colado com o 55 do Brasil e sem "+": o código do país não faz parte do DDD.
+  const pasted = !v.includes("(") && all.startsWith("55") && (all.length === 12 || all.length === 13);
+  const d = (pasted ? all.slice(2) : all).slice(0, 11);
   if (d.length <= 2) return d.length ? `(${d}` : "";
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
-export const whatsappLink = (phone: string) => `https://wa.me/55${phone.replace(/\D/g, "")}`;
+/** wa.me pede o número com o código do país: só o brasileiro sem código (10 ou 11 dígitos) recebe o 55. */
+export function whatsappLink(phone: string) {
+  const all = phone.replace(/\D/g, "");
+  if (phone.trim().startsWith("+")) return `https://wa.me/${all}`;
+  const d = all.replace(/^0+/, "");
+  return `https://wa.me/${d.length === 10 || d.length === 11 ? `55${d}` : d}`;
+}
 
 export const normalize = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
