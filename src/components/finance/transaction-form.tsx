@@ -64,6 +64,13 @@ export function TransactionForm({ target, onClose, onSaved }: { target: Transact
 
   const cats = categoriesOf(t, f.category);
 
+  /** Quitar uma conta em aberto: a data deixa de ser o vencimento e passa a ser hoje (dá para trocar). */
+  function setPaid(paid: boolean) {
+    const due = editing && !editing.paid ? toDateInput(new Date(editing.date)) : null;
+    const today = toDateInput(new Date());
+    setF((p) => ({ ...p, paid, date: due && paid && p.date === due ? today : due && !paid && p.date === today ? due : p.date }));
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const amountCents = parseMoney(f.amount);
@@ -141,7 +148,7 @@ export function TransactionForm({ target, onClose, onSaved }: { target: Transact
           </Select>
         </div>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-stone-200 p-3">
-          <input type="checkbox" checked={f.paid} onChange={(e) => setF({ ...f, paid: e.target.checked })} className="h-4 w-4 accent-brand-700" />
+          <input type="checkbox" checked={f.paid} onChange={(e) => setPaid(e.target.checked)} className="h-4 w-4 accent-brand-700" />
           <span className="text-sm text-stone-700">{income ? "Já recebi esse valor" : "Já paguei essa conta"}</span>
         </label>
       </form>
