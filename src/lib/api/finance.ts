@@ -79,7 +79,11 @@ const mock: typeof real = {
       const current = d.transactions[idx];
       // Igual à API: ao pagar, guarda o vencimento original; em aberto, a data é o vencimento.
       const dueDate = !i.paid || current.recurrenceId ? null : (current.dueDate ?? (current.paid ? null : toDateInput(new Date(current.date))));
-      d.transactions[idx] = { ...i, id, dueDate };
+      // Reabrir sem escolher outra data devolve o vencimento original.
+      const reopened = !i.paid && current.paid && i.date === current.date;
+      const original = reopened ? (current.occurrenceDate ?? current.dueDate) : null;
+      const date = original ? new Date(`${original.slice(0, 10)}T12:00:00`).toISOString() : i.date;
+      d.transactions[idx] = { ...i, date, id, dueDate };
       return d.transactions[idx];
     });
   },

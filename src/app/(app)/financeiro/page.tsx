@@ -10,7 +10,7 @@ import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CountUp, EmptyState, ErrorState, PageHeader, Segmented, listItem } from "@/components/ui/misc";
 import { RowMenu } from "@/components/ui/row-menu";
-import { TransactionForm, type TransactionFormTarget } from "@/components/finance/transaction-form";
+import { noonIso, TransactionForm, type TransactionFormTarget } from "@/components/finance/transaction-form";
 import { Skeleton, SkeletonCards, SkeletonRows } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/confirm";
 import { useToast } from "@/components/ui/toast";
@@ -19,7 +19,7 @@ import { errorMessage } from "@/lib/api/http";
 import type { Transaction, TransactionType } from "@/lib/api/types";
 import { useResource } from "@/lib/hooks";
 import { PAYMENT } from "@/lib/labels";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, toDateInput } from "@/lib/utils";
 
 type PeriodKey = "month" | "last" | "quarter" | "year";
 
@@ -58,12 +58,13 @@ function Finance() {
 
   const list = (txs.data ?? []).filter((t) => filter === "all" || t.type === filter);
 
+  /** Pagar usa a data de hoje; reabrir deixa a API devolver o vencimento original. */
   async function togglePaid(t: Transaction) {
     txs.setData((d) => d?.map((x) => (x.id === t.id ? { ...x, paid: !x.paid } : x)));
     try {
       const { id, ...rest } = t;
-      await financeApi.update(id, { ...rest, paid: !t.paid });
-      summary.reload(true);
+      await financeApi.update(id, { ...rest, paid: !t.paid, date: t.paid ? t.date : noonIso(toDateInput(new Date())) });
+      refresh();
     } catch (e) {
       txs.setData((d) => d?.map((x) => (x.id === t.id ? t : x)));
       toast({ kind: "error", title: "Não foi possível atualizar", description: errorMessage(e) });

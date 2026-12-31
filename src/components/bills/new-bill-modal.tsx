@@ -15,7 +15,7 @@ import { financeApi } from "@/lib/api/finance";
 import { errorMessage } from "@/lib/api/http";
 import type { PaymentMethod, TransactionType } from "@/lib/api/types";
 import { useOnChange } from "@/lib/hooks";
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT, parseMoney } from "@/lib/labels";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, MAX_CENTS, PAYMENT, parseMoney, TOO_HIGH } from "@/lib/labels";
 import { nthOccurrence } from "@/lib/recurrence";
 import { cn, formatCurrency, formatDate, toDateInput } from "@/lib/utils";
 
@@ -87,6 +87,7 @@ export function NewBillModal({ type, open, onClose, onSaved }: { type: Transacti
     const errs: Record<string, string> = {};
     if (f.description.trim().length < 2) errs.description = "Dê um nome para a conta.";
     if (!Number.isFinite(cents) || cents <= 0) errs.amount = "Digite um valor maior que zero.";
+    else if (each > MAX_CENTS) errs.amount = TOO_HIGH;
     if (!f.date) errs.date = "Escolha a data.";
     if (kind === "installments" && !(n >= 2 && n <= 600)) errs.installments = "De 2 a 600 parcelas.";
     if (kind === "recurring" && f.ends === "date" && (!f.endDate || f.endDate < f.date)) errs.endDate = "Data final depois do primeiro vencimento.";

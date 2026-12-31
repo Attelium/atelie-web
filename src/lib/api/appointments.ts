@@ -1,6 +1,7 @@
 import { http } from "./http";
 import { pick } from "./mode";
 import { latency, read, update } from "./mock/db";
+import type { TenantData } from "./mock/db";
 import type { Appointment, AppointmentInput, AppointmentStatus } from "./types";
 import { uid } from "../utils";
 
@@ -30,6 +31,13 @@ function withEnd(i: AppointmentInput): Omit<Appointment, "id"> {
   return { ...i, endsAt: end.toISOString() };
 }
 
+/** O horário já está ocupado por outro atendimento do mesmo profissional? */
+function assertFree(d: TenantData, a: Appointment) {
+  const free = (s: AppointmentStatus) => s === "cancelled" || s === "no_show";
+  const busy = !free(a.status) && d.appointments.some((x) => x.id !== a.id && !free(x.status) && x.professionalId === a.professionalId && x.startsAt < a.endsAt && x.endsAt > a.startsAt);
+  if (busy) throw new Error("Este profissional já tem um atendimento nesse horário.");
+}
+
 const mock: typeof real = {
   async list(f) {
     await latency();
@@ -40,14 +48,19 @@ const mock: typeof real = {
   async create(i) {
     await latency();
     const a = { ...withEnd(i), id: uid() };
-    update((d) => d.appointments.push(a));
+    update((d) => {
+      assertFree(d, a);
+      d.appointments.push(a);
+    });
     return a;
   },
   async update(id, i) {
     await latency();
     return update((d) => {
       const idx = d.appointments.findIndex((a) => a.id === id);
-      d.appointments[idx] = { ...withEnd({ ...i, endsAt: undefined }), id };
+      const next = { ...withEnd({ ...i, endsAt: undefined }), id };
+      assertFree(d, next);
+      d.appointments[idx] = next;
       return d.appointments[idx];
     });
   },
@@ -55,10 +68,13 @@ const mock: typeof real = {
     await latency(250, 500);
     return update((d) => {
       const a = d.appointments.find((x) => x.id === id)!;
+      const previous = a.status;
+      if (previous === "cancelled" || previous === "no_show") assertFree(d, { ...a, status });
       a.status = status;
       // Mesma regra da API: confirmado → a receber, concluído → recebido, demais → sai do a receber.
       const current = d.transactions.find((t) => t.appointmentId === id && t.type === "income");
-      if (current?.paid) return a;
+      // O que já foi recebido só muda quando a conclusão é desfeita.
+      if (current?.paid && !(previous === "completed" && status !== "completed")) return a;
       if (status === "confirmed" || status === "completed") {
         const svc = d.services.find((s) => s.id === a.serviceId);
         const values = { description: svc?.name ?? "Atendimento", amountCents: a.priceCents, date: a.startsAt, paid: status === "completed" };

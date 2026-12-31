@@ -12,7 +12,7 @@ import { financeApi } from "@/lib/api/finance";
 import { errorMessage } from "@/lib/api/http";
 import type { PaymentMethod, Transaction, TransactionInput, TransactionType } from "@/lib/api/types";
 import { useOnChange } from "@/lib/hooks";
-import { centsToInput, EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT, parseMoney } from "@/lib/labels";
+import { centsToInput, EXPENSE_CATEGORIES, INCOME_CATEGORIES, MAX_CENTS, PAYMENT, parseMoney, TOO_HIGH } from "@/lib/labels";
 import { formatCurrency, toDateInput } from "@/lib/utils";
 
 /** O que abre o formulário: um tipo (novo lançamento) ou um lançamento existente (edição). */
@@ -70,6 +70,7 @@ export function TransactionForm({ target, onClose, onSaved }: { target: Transact
     const errs: Record<string, string> = {};
     if (f.description.trim().length < 2) errs.description = "Descreva o lançamento.";
     if (!Number.isFinite(amountCents) || amountCents <= 0) errs.amount = "Digite um valor maior que zero.";
+    else if (amountCents > MAX_CENTS) errs.amount = TOO_HIGH;
     if (!f.date) errs.date = "Escolha a data.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
