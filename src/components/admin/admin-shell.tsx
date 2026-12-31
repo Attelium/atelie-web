@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { FullScreenLoader, Logo } from "../ui/loader";
-import { Avatar } from "../ui/misc";
+import { Avatar, ErrorState } from "../ui/misc";
 import { useAdmin } from "./admin-provider";
 import { cn } from "@/lib/utils";
 
@@ -19,13 +19,20 @@ const NAV = [
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { admin, ready, logout } = useAdmin();
+  const { admin, ready, error, retry, logout } = useAdmin();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (ready && !admin) router.replace("/admin/entrar");
-  }, [ready, admin, router]);
+    if (ready && !admin && !error) router.replace("/admin/entrar");
+  }, [ready, admin, error, router]);
+
+  if (ready && !admin && error)
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-stone-50 p-6">
+        <ErrorState message={error} onRetry={retry} />
+      </div>
+    );
 
   if (!ready || !admin) return <FullScreenLoader label="Abrindo o painel admin…" />;
 
